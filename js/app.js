@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const VERSION = '2.4';
+  const VERSION = '2.5';
   const RECOS = ['YouTube', 'Instagram', 'TikTok', 'Podcast', 'Ami', 'Famille', 'Librairie', 'Article', 'Autre livre'];
   const EMO = {
     'YouTube': '▶️', 'Instagram': '📸', 'TikTok': '🎵', 'Podcast': '🎙️', 'Ami': '👋', 'Famille': '🏠', 'Librairie': '🏪', 'Article': '📰', 'Autre livre': '📕',
@@ -12,7 +12,7 @@
   };
   const BROUILLON = 'lecture.brouillon.v1';
   const $ = function (s) { return document.querySelector(s); };
-  const ui = { tab: 'livres', filtre: 'tout', q: '', edit: null, draft: null, choix: {}, rang: 0, depart: '', focus: null };
+  const ui = { tab: 'livres', vue: 'statut', filtre: 'tout', q: '', edit: null, draft: null, choix: {}, rang: 0, depart: '', focus: null };
 
   function h(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }[c]; });
@@ -26,6 +26,16 @@
       if (b[champ] && !out.some(function (x) { return Store.sansAccent(x) === Store.sansAccent(b[champ]); })) out.push(b[champ]);
     });
     return out;
+  }
+  /* Pastille propre a chaque categorie, dans l'ordre de creation. */
+  const PASTILLES = ['🟣', '🟠', '🔵', '🟢', '🟡', '🔴', '🟤', '⚪'];
+  function pastille(liste) {
+    const l = uniques('liste', []).map(function (x) {
+      return { x: x, t: Math.max.apply(null, Store.all().filter(function (b) { return b.liste === x; }).map(function (b) { return b.createdAt; })) };
+    });
+    l.sort(function (a, b) { return (a.t < 1e6 ? 0 : 1) - (b.t < 1e6 ? 0 : 1) || (a.t < 1e6 ? b.t - a.t : a.t - b.t); });
+    const i = l.findIndex(function (o) { return Store.sansAccent(o.x) === Store.sansAccent(liste); });
+    return PASTILLES[(i < 0 ? 0 : i) % PASTILLES.length];
   }
   function avantLecture(s) { return s === 'acheter' || s === 'commencer'; }
   const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z"/></svg>';
@@ -48,7 +58,7 @@
       '<button class="b-main" data-act="open" data-id="' + h(b.id) + '">' +
         '<span class="b-t">' + h(b.titre) + '</span>' +
         (b.auteur ? '<span class="b-a">' + h(b.auteur) + '</span>' : '') +
-        ((b.liste && !sansListe) || reco ? '<span class="b-m">' + [b.liste && !sansListe && '🗂️ ' + h(b.liste), reco && emo(b.reco, '💬') + h(reco)].filter(Boolean).join(' · ') + '</span>' : '') +
+        ((b.liste && !sansListe) || reco ? '<span class="b-m">' + [b.liste && !sansListe && pastille(b.liste) + ' ' + h(b.liste), reco && emo(b.reco, '💬') + h(reco)].filter(Boolean).join(' · ') + '</span>' : '') +
       '</button>' +
       '<div class="b-foot"><span class="pill"><span>' + emoStatut(b.statut) + ' ' + h(nomStatut(b.statut)) + '</span>' +
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>' +
@@ -70,21 +80,20 @@
     if (!livres.length) {
       return '<p class="empty">' + (q ? 'Aucun livre ne correspond à « ' + h(ui.q) + ' ».' : 'Aucun livre ici pour le moment.') + '</p>';
     }
-    /* Les livres a lire sont ranges par liste ; en cours en haut, lus et jetes en bas. */
     const groupes = [];
-    const groupe = function (nom, test, liste) {
+    const groupe = function (nom, cle, test, liste) {
       const l = livres.filter(test);
-      if (l.length) groupes.push({ nom: nom, l: l, liste: liste });
+      if (l.length) groupes.push({ nom: nom, cle: cle, l: l, liste: liste });
     };
-    const parStatut = function (id) { groupe(emoStatut(id) + ' ' + nomStatut(id), function (b) { return b.statut === id; }); };
-    parStatut('cours');
-    livres.filter(function (b) { return avantLecture(b.statut) && b.liste; }).map(function (b) { return b.liste; })
-      .filter(function (x, i, t) { return t.indexOf(x) === i; })
-      .forEach(function (x) { groupe('🗂️ ' + h(x), function (b) { return avantLecture(b.statut) && b.liste === x; }, true); });
-    groupe('📚 Sans liste', function (b) { return avantLecture(b.statut) && !b.liste; });
-    parStatut('lu'); parStatut('jete');
+    if (ui.vue === 'liste') {
+      livres.map(function (b) { return b.liste; }).filter(function (x, i, t) { return x && t.indexOf(x) === i; })
+        .forEach(function (x) { groupe(pastille(x) + ' ' + h(x), '', function (b) { return b.liste === x; }, true); });
+      groupe('📚 Sans catégorie', '', function (b) { return !b.liste; });
+    } else {
+      Store.STATUTS.forEach(function (st) { groupe(st.emo + ' ' + st.nom, 's-' + st.id, function (b) { return b.statut === st.id; }); });
+    }
     return groupes.map(function (g) {
-      return '<section><h2>' + g.nom + ' <span>' + g.l.length + '</span></h2><ul>' + g.l.map(function (b) { return ligne(b, g.liste); }).join('') + '</ul></section>';
+      return '<section><h2 class="' + (g.cle ? 'h-st ' + g.cle : 'h-cat') + '">' + g.nom + ' <span>' + g.l.length + '</span></h2><ul>' + g.l.map(function (b) { return ligne(b, g.liste); }).join('') + '</ul></section>';
     }).join('');
   }
 
@@ -114,12 +123,13 @@
     const tous = Store.all();
     const f = [{ id: 'tout', nom: 'Tout', emo: '✨' }].concat(Store.STATUTS).map(function (s) {
       const n = s.id === 'tout' ? tous.length : tous.filter(function (b) { return b.statut === s.id; }).length;
-      return '<button data-act="filtre" data-v="' + s.id + '" aria-pressed="' + (ui.filtre === s.id) + '">' + s.emo + ' ' + s.nom + ' <span>' + n + '</span></button>';
+      return '<button class="s-' + s.id + '" data-act="filtre" data-v="' + s.id + '" aria-pressed="' + (ui.filtre === s.id) + '"><span class="f-n">' + s.emo + ' <b>' + n + '</b></span><span class="f-t">' + s.nom + '</span></button>';
     }).join('');
     return entete('Livres') + passerelleHtml() + rappelHtml() +
       (tous.some(function (b) { return avantLecture(b.statut); }) ? '<button class="quoi" data-act="quoi">🎲 Je lis quoi maintenant ?</button>' : '') +
       '<input id="q" type="search" placeholder="Titre, auteur, reco..." aria-label="Chercher un livre" autocomplete="off" value="' + h(ui.q) + '">' +
-      '<div class="filtres">' + f + '</div><div id="liste">' + listeHtml() + '</div>';
+      '<div class="filtres">' + f + '</div><div class="vues" role="group" aria-label="Ranger les livres">' +
+      [['statut', 'Par statut'], ['liste', 'Par catégorie']].map(function (v) { return '<button data-act="vue" data-v="' + v[0] + '" aria-pressed="' + (ui.vue === v[0]) + '">' + v[1] + '</button>'; }).join('') + '</div><div id="liste">' + listeHtml() + '</div>';
   }
 
   function vueAvis() {
@@ -140,12 +150,10 @@
 
   function render() {
     ui.attente = false;
-    const chips = $('.filtres'), x = chips ? chips.scrollLeft : 0;
     const enSaisie = document.activeElement && document.activeElement.id === 'q';
     /* Une copie en ligne qui arrive pendant une recherche ne ferme pas le clavier. */
     if (enSaisie && ui.tab === 'livres') $('#liste').innerHTML = listeHtml();
     else $('#view').innerHTML = ui.tab === 'avis' ? vueAvis() : vueLivres();
-    if ($('.filtres')) $('.filtres').scrollLeft = x;
     document.querySelectorAll('.tab').forEach(function (t) {
       if (t.dataset.v === ui.tab) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
     });
@@ -159,11 +167,11 @@
   /* ---------- Fiche livre ---------- */
   function puces(champ, valeurs, nouveau) {
     return '<div class="puces" data-champ="' + champ + '">' + valeurs.map(function (v) {
-      return '<button type="button" data-act="puce" data-champ="' + champ + '" data-v="' + h(v) + '" aria-pressed="' + (ui.draft[champ] === v) + '">' + emo(v, champ === 'liste' ? '🗂️' : '💬') + h(v) + '</button>';
+      return '<button type="button" data-act="puce" data-champ="' + champ + '" data-v="' + h(v) + '" aria-pressed="' + (ui.draft[champ] === v) + '">' + (champ === 'liste' ? pastille(v) + ' ' : emo(v, '💬')) + h(v) + '</button>';
     }).join('') + '<button type="button" class="plus" data-act="puce-new" data-champ="' + champ + '">+ ' + nouveau + '</button></div>';
   }
   function pucesReco() { return puces('reco', uniques('reco', RECOS.concat(ui.draft.reco && RECOS.indexOf(ui.draft.reco) < 0 ? [ui.draft.reco] : [])), 'Autre'); }
-  function pucesListe() { return puces('liste', uniques('liste', ui.draft.liste ? [ui.draft.liste] : []), 'Nouvelle liste'); }
+  function pucesListe() { return puces('liste', uniques('liste', ui.draft.liste ? [ui.draft.liste] : []), 'Nouvelle catégorie'); }
   function champNote() { return avantLecture(ui.draft.statut) ? 'envie' : 'note'; }
   function noteHtml() {
     let s = '';
@@ -231,7 +239,7 @@
         '<input data-c="recoDetail" value="' + h(d.recoDetail) + '" placeholder="Qui, quelle chaîne (facultatif)" aria-label="Précision sur la reco" autocomplete="off"></fieldset>' +
       '<fieldset><legend>Pour quelle humeur</legend>' + pucesSimples('humeur', HUM) + '</fieldset>' +
       '<fieldset><legend>Longueur</legend>' + pucesSimples('duree', Store.DUREES) + '</fieldset>' +
-      '<fieldset><legend>Liste</legend><div id="p-liste">' + pucesListe() + '</div></fieldset>' +
+      '<fieldset><legend>Catégorie</legend><div id="p-liste">' + pucesListe() + '</div></fieldset>' +
       '<label id="bloc-avis">Mon avis<textarea data-c="avis" rows="5" placeholder="Ce que j\'en ai pensé, ce que je retiens">' + h(d.avis) + '</textarea></label>' +
       '<fieldset id="bloc-retenir"><legend>💡 À retenir</legend><p class="aide">L\'app te les remontre après 7 jours, puis après 30 jours.</p>' +
       ['idee1', 'idee2', 'idee3'].map(function (k, i) { return '<input data-c="' + k + '" value="' + h(d[k]) + '" placeholder="Idée ' + (i + 1) + '" aria-label="Idée ' + (i + 1) + '" autocomplete="off">'; }).join('') +
@@ -375,6 +383,7 @@
     switch (el.dataset.act) {
       case 'tab': ui.tab = v; render(); window.scrollTo(0, 0); break;
       case 'filtre': ui.filtre = v; render(); break;
+      case 'vue': ui.vue = v; try { localStorage.setItem('lecture.vue', v); } catch (x) { /* plein */ } render(); break;
       case 'add': express(); break;
       case 'a-la-main': fiche(null); break;
       case 'ex-cherche': chercherExpress(); break;
@@ -404,7 +413,7 @@
         if (champ === 'statut') majStatut();
         break;
       case 'puce-new': {
-        const n = (prompt(champ === 'reco' ? 'D\'où vient la reco ?' : 'Nom de la liste') || '').trim();
+        const n = (prompt(champ === 'reco' ? 'D\'où vient la reco ?' : 'Nom de la catégorie') || '').trim();
         if (!n) break;
         const connu = uniques(champ, champ === 'reco' ? RECOS : []).find(function (x) { return Store.sansAccent(x) === Store.sansAccent(n); });
         ui.draft[champ] = connu || n;
@@ -501,6 +510,7 @@
   }
   window.addEventListener('hashchange', ouvrirLien);
 
+  try { if (localStorage.getItem('lecture.vue') === 'liste') ui.vue = 'liste'; } catch (e) { /* prive */ }
   Store.load();
   ouvrirLien();
   render();
