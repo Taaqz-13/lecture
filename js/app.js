@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const VERSION = '2.1';
+  const VERSION = '2.2';
   const RECOS = ['YouTube', 'Instagram', 'TikTok', 'Podcast', 'Ami', 'Famille', 'Librairie', 'Article', 'Autre livre'];
   const EMO = {
     'YouTube': '▶️', 'Instagram': '📸', 'TikTok': '🎵', 'Podcast': '🎙️', 'Ami': '👋', 'Famille': '🏠', 'Librairie': '🏪', 'Article': '📰', 'Autre livre': '📕',
@@ -42,13 +42,13 @@
       '<span class="syncdot"' + (Sync.status === 'error' ? '' : ' hidden') + '></span></button></header>';
   }
 
-  function ligne(b) {
+  function ligne(b, sansListe) {
     const reco = [b.reco, b.recoDetail].filter(Boolean).join(', ');
     return '<li class="book s-' + b.statut + '">' +
       '<button class="b-main" data-act="open" data-id="' + h(b.id) + '">' +
         '<span class="b-t">' + h(b.titre) + '</span>' +
         (b.auteur ? '<span class="b-a">' + h(b.auteur) + '</span>' : '') +
-        (b.liste || reco ? '<span class="b-m">' + [b.liste && '🗂️ ' + h(b.liste), reco && emo(b.reco, '💬') + h(reco)].filter(Boolean).join(' · ') + '</span>' : '') +
+        ((b.liste && !sansListe) || reco ? '<span class="b-m">' + [b.liste && !sansListe && '🗂️ ' + h(b.liste), reco && emo(b.reco, '💬') + h(reco)].filter(Boolean).join(' · ') + '</span>' : '') +
       '</button>' +
       '<div class="b-foot"><span class="pill"><span>' + emoStatut(b.statut) + ' ' + h(nomStatut(b.statut)) + '</span>' +
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>' +
@@ -65,15 +65,26 @@
     }).sort(function (a, b) { return b.createdAt - a.createdAt; });
     if (!Store.all().length) {
       return '<div class="empty"><p class="gros" aria-hidden="true">📚</p><p>Aucun livre pour le moment. Ajoute le premier avec le bouton +.</p>' +
-        (Sync.enabled() ? '' : '<p>Tu as déjà une copie en ligne ? Colle ton jeton dans les réglages pour la récupérer.</p><button class="btn" data-act="reglages">Ouvrir les réglages</button>') + '</div>';
+        (Sync.enabled() ? '' : '<p>Tu as déjà une copie en ligne ? Colle ton jeton ou importe ton fichier dans les réglages.</p><button class="btn" data-act="reglages">Ouvrir les réglages</button>') + '</div>';
     }
     if (!livres.length) {
       return '<p class="empty">' + (q ? 'Aucun livre ne correspond à « ' + h(ui.q) + ' ».' : 'Aucun livre ici pour le moment.') + '</p>';
     }
-    return Store.STATUTS.map(function (s) {
-      const l = livres.filter(function (b) { return b.statut === s.id; });
-      if (!l.length) return '';
-      return '<section>' + (ui.filtre === 'tout' ? '<h2>' + s.emo + ' ' + s.nom + ' <span>' + l.length + '</span></h2>' : '') + '<ul>' + l.map(ligne).join('') + '</ul></section>';
+    /* Les livres a lire sont ranges par liste ; en cours en haut, lus et jetes en bas. */
+    const groupes = [];
+    const groupe = function (nom, test, liste) {
+      const l = livres.filter(test);
+      if (l.length) groupes.push({ nom: nom, l: l, liste: liste });
+    };
+    const parStatut = function (id) { groupe(emoStatut(id) + ' ' + nomStatut(id), function (b) { return b.statut === id; }); };
+    parStatut('cours');
+    livres.filter(function (b) { return avantLecture(b.statut) && b.liste; }).map(function (b) { return b.liste; })
+      .filter(function (x, i, t) { return t.indexOf(x) === i; })
+      .forEach(function (x) { groupe('🗂️ ' + h(x), function (b) { return avantLecture(b.statut) && b.liste === x; }, true); });
+    groupe('📚 Sans liste', function (b) { return avantLecture(b.statut) && !b.liste; });
+    parStatut('lu'); parStatut('jete');
+    return groupes.map(function (g) {
+      return '<section><h2>' + g.nom + ' <span>' + g.l.length + '</span></h2><ul>' + g.l.map(function (b) { return ligne(b, g.liste); }).join('') + '</ul></section>';
     }).join('');
   }
 
