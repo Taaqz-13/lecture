@@ -18,3 +18,4 @@ App iPhone (PWA) de suivi de lecture. Statique, zéro build, zéro dépendance.
 - Saisie en cours gardée si l'iPhone ferme l'app (`lecture.brouillon.v1`).
 - Clavier fermé avant d'afficher les résultats de l'ajout express ; Entrée lance la recherche.
 - Emojis affichés seulement : ils ne font jamais partie des valeurs enregistrées.
+- Lien personnel `#livres=...` (`Store.depuisLien`) : les livres sont dans le lien, jamais dans le dépôt. Ne pas l'écrire ici.

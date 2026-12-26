@@ -30,6 +30,13 @@ S.applyDoc({ books: { a: { titre: 'vieux', updatedAt: 2 } } }); assert.equal(S.g
 S.remove('b'); S.applyDoc({ books: { b: { titre: 'B', updatedAt: 1 } } }); assert.equal(S.get('b'), null);
 ['a', null, { books: [] }, { books: { z: 3 } }].forEach(d => S.merge(S.doc, d));
 assert.equal(S.stable(S.merge(S.doc, S.doc)), S.stable(S.doc));
+/* lien personnel : ajoute, n'ecrase pas, ne ressuscite pas, refuse le reste */
+const lien = l => 'https://x/#livres=' + Buffer.from(JSON.stringify(l)).toString('base64url');
+const L = lien([['l1', 'Été', 'Moi', 'Ma liste', 'court', 'Rire'], ['l2', 'Deux', '', '', '', '']]);
+assert.equal(S.depuisLien(L), 2); assert.equal(S.get('l1').titre, 'Été');
+S.save('l1', { note: 3 }); S.remove('l2');
+assert.equal(S.depuisLien(L), 0); assert.equal(S.get('l1').note, 3); assert.equal(S.get('l2'), null);
+assert.equal(S.depuisLien('bonjour'), -1); assert.equal(S.depuisLien('#livres=abc'), -1); assert.equal(S.depuisLien(lien([null, ['<b>', 'x']])), 0);
 /* ajout express */
 const e = (s, q, r, d) => assert.deepEqual(X.analyser(s), { q, reco: r, recoDetail: d }, s);
 e('Sapiens de Harari, vu sur YouTube chez untel', 'Sapiens de Harari', 'YouTube', 'chez untel');

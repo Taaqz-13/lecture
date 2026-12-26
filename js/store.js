@@ -159,6 +159,28 @@
       this.emit('change');
     },
 
+    /* Lien personnel : #livres=<base64url d'un tableau de livres>. La partie apres #
+       n'est jamais envoyee au serveur. N'ajoute que les livres absents : rouvrir le
+       lien n'ecrase rien et ne fait pas revenir un livre supprime. */
+    depuisLien: function (texte) {
+      const m = /#livres=([\w-]+)/.exec(str(texte));
+      if (!m) return -1;
+      let l;
+      try {
+        const bin = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+        l = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, function (c) { return c.charCodeAt(0); })));
+      } catch (e) { return -1; }
+      if (!Array.isArray(l)) return -1;
+      const books = {}, la = this.doc.books;
+      l.forEach(function (x, i) {
+        if (!Array.isArray(x) || !/^[\w-]{1,40}$/.test(x[0]) || la[x[0]] || !str(x[1])) return;
+        books[x[0]] = { titre: x[1], auteur: x[2], liste: x[3], duree: x[4], humeur: x[5], statut: 'acheter', createdAt: 100 - i, updatedAt: 2 };
+      });
+      const n = Object.keys(books).length;
+      if (n) this.applyDoc({ books: books });
+      return n;
+    },
+
     toDoc: function () { return this.doc; },
     uid: function () { return 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); },
     STATUTS: STATUTS, DUREES: DUREES, HUMEURS: HUMEURS, MAX_EN_COURS: MAX_EN_COURS, emptyDoc: emptyDoc, normalize: normalize, merge: merge, stable: stable, sansAccent: sansAccent

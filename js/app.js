@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const VERSION = '2.2';
+  const VERSION = '2.3';
   const RECOS = ['YouTube', 'Instagram', 'TikTok', 'Podcast', 'Ami', 'Famille', 'Librairie', 'Article', 'Autre livre'];
   const EMO = {
     'YouTube': '▶️', 'Instagram': '📸', 'TikTok': '🎵', 'Podcast': '🎙️', 'Ami': '👋', 'Famille': '🏠', 'Librairie': '🏪', 'Article': '📰', 'Autre livre': '📕',
@@ -65,7 +65,7 @@
     }).sort(function (a, b) { return b.createdAt - a.createdAt; });
     if (!Store.all().length) {
       return '<div class="empty"><p class="gros" aria-hidden="true">📚</p><p>Aucun livre pour le moment. Ajoute le premier avec le bouton +.</p>' +
-        (Sync.enabled() ? '' : '<p>Tu as déjà une copie en ligne ? Colle ton jeton ou importe ton fichier dans les réglages.</p><button class="btn" data-act="reglages">Ouvrir les réglages</button>') + '</div>';
+        (Sync.enabled() ? '' : '<p>Tu as déjà une copie en ligne ? Copie ton lien personnel puis colle-le ici.</p><button class="btn" data-act="coller">📋 Coller mon lien</button><button class="lien" data-act="reglages">Ouvrir les réglages</button>') + '</div>';
     }
     if (!livres.length) {
       return '<p class="empty">' + (q ? 'Aucun livre ne correspond à « ' + h(ui.q) + ' ».' : 'Aucun livre ici pour le moment.') + '</p>';
@@ -406,6 +406,13 @@
         if (confirm('Supprimer « ' + ui.draft.titre + ' » ?')) { Store.remove(ui.edit); fermer(); toast('Livre supprimé'); }
         break;
       case 'reglages': reglages(); break;
+      case 'coller':
+        (navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject()).catch(function () { return prompt('Colle ton lien personnel') || ''; }).then(function (t) {
+          if (!t) return;
+          const n = Store.depuisLien(t);
+          toast(n > 0 ? '📚 ' + n + ' livres ajoutés' : n === 0 ? 'Ces livres sont déjà là' : 'Ce n\'est pas un lien de livres');
+        });
+        break;
       case 'jeton':
         Store.settings.token = $('#jeton').value.trim(); Store.saveSettings();
         Sync.now(); if (!Sync.enabled()) toast('Copie en ligne désactivée');
@@ -471,7 +478,19 @@
   });
   Store.on('storage-error', function () { toast('Mémoire du téléphone pleine : exporte tes livres.'); });
 
+  function ouvrirLien() {
+    const n = Store.depuisLien(location.hash);
+    if (n < 0) return;
+    /* Sans manifeste, l'icone de l'ecran d'accueil garde l'adresse complete, donc les
+       livres : sur iPhone, l'app installee n'a pas la memoire de Safari. */
+    const m = document.querySelector('link[rel="manifest"]');
+    if (m) m.remove();
+    if (n) toast('📚 ' + n + (n > 1 ? ' livres ajoutés' : ' livre ajouté'));
+  }
+  window.addEventListener('hashchange', ouvrirLien);
+
   Store.load();
+  ouvrirLien();
   render();
   reprendreBrouillon();
   Sync.init();
