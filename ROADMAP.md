@@ -19,3 +19,4 @@ App iPhone (PWA) de suivi de lecture. Statique, zéro build, zéro dépendance.
 - Clavier fermé avant d'afficher les résultats de l'ajout express ; Entrée lance la recherche.
 - Emojis affichés seulement : ils ne font jamais partie des valeurs enregistrées.
 - Lien personnel `#livres=...` (`Store.depuisLien`) : les livres sont dans le lien, jamais dans le dépôt. Ne pas l'écrire ici.
+- iPhone : l'icône de l'écran d'accueil perd la partie `#` du lien et n'a pas la mémoire de Safari (essai v2.3 raté). Passage par le presse-papiers : « Copier » dans Safari, « Coller » dans l'app.

@@ -138,3 +138,4 @@ button, .pill select, label.btn { touch-action: manipulation; } /* pas de zoom e
 .fete i { position: absolute; top: -50px; font-style: normal; animation: tombe 2s ease-in both; }
 @keyframes tombe { to { transform: translateY(110vh) rotate(300deg); opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .note .on svg { animation: none; } }
+.rappel ol { margin-bottom: 10px; }

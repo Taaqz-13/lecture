@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  const VERSION = '2.3';
+  const VERSION = '2.4';
   const RECOS = ['YouTube', 'Instagram', 'TikTok', 'Podcast', 'Ami', 'Famille', 'Librairie', 'Article', 'Autre livre'];
   const EMO = {
     'YouTube': '▶️', 'Instagram': '📸', 'TikTok': '🎵', 'Podcast': '🎙️', 'Ami': '👋', 'Famille': '🏠', 'Librairie': '🏪', 'Article': '📰', 'Autre livre': '📕',
@@ -65,7 +65,7 @@
     }).sort(function (a, b) { return b.createdAt - a.createdAt; });
     if (!Store.all().length) {
       return '<div class="empty"><p class="gros" aria-hidden="true">📚</p><p>Aucun livre pour le moment. Ajoute le premier avec le bouton +.</p>' +
-        (Sync.enabled() ? '' : '<p>Tu as déjà une copie en ligne ? Copie ton lien personnel puis colle-le ici.</p><button class="btn" data-act="coller">📋 Coller mon lien</button><button class="lien" data-act="reglages">Ouvrir les réglages</button>') + '</div>';
+        (Sync.enabled() ? '' : '<p>Tu as ton lien personnel ? Ouvre-le dans Safari, touche « Copier mes livres », puis reviens ici.</p><button class="btn plein" data-act="coller">📋 Coller mes livres</button><button class="lien" data-act="reglages">Ouvrir les réglages</button>') + '</div>';
     }
     if (!livres.length) {
       return '<p class="empty">' + (q ? 'Aucun livre ne correspond à « ' + h(ui.q) + ' ».' : 'Aucun livre ici pour le moment.') + '</p>';
@@ -101,13 +101,22 @@
       '<button class="btn" data-act="revu" data-id="' + h(b.id) + '">👍 C\'est relu</button></div></section>';
   }
 
+  /* L'app installee sur iPhone n'a ni la memoire ni le lien de Safari : on passe
+     les livres par le presse-papiers. Bandeau affiche dans Safari seulement. */
+  const INSTALLEE = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  function passerelleHtml() {
+    if (INSTALLEE || !/#livres=/.test(location.hash)) return '';
+    return '<section class="rappel"><p class="r-t"><b>📲 Mettre ces livres dans l\'icône</b></p><ol><li>Touche le bouton ci-dessous.</li><li>Ouvre l\'icône Lecture de ton écran d\'accueil.</li><li>Touche « Coller mes livres ».</li></ol>' +
+      '<button class="btn plein" data-act="copier">📋 Copier mes livres</button></section>';
+  }
+
   function vueLivres() {
     const tous = Store.all();
     const f = [{ id: 'tout', nom: 'Tout', emo: '✨' }].concat(Store.STATUTS).map(function (s) {
       const n = s.id === 'tout' ? tous.length : tous.filter(function (b) { return b.statut === s.id; }).length;
       return '<button data-act="filtre" data-v="' + s.id + '" aria-pressed="' + (ui.filtre === s.id) + '">' + s.emo + ' ' + s.nom + ' <span>' + n + '</span></button>';
     }).join('');
-    return entete('Livres') + rappelHtml() +
+    return entete('Livres') + passerelleHtml() + rappelHtml() +
       (tous.some(function (b) { return avantLecture(b.statut); }) ? '<button class="quoi" data-act="quoi">🎲 Je lis quoi maintenant ?</button>' : '') +
       '<input id="q" type="search" placeholder="Titre, auteur, reco..." aria-label="Chercher un livre" autocomplete="off" value="' + h(ui.q) + '">' +
       '<div class="filtres">' + f + '</div><div id="liste">' + listeHtml() + '</div>';
@@ -326,7 +335,7 @@
       '<div class="duo"><button type="button" class="btn" data-act="jeton">Enregistrer et copier</button></div>' +
       '<details><summary>Créer le jeton</summary><ol><li>Sur GitHub (compte ' + h(Store.settings.owner) + ') : Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token.</li>' +
       '<li>Repository access : Only select repositories, puis <b>' + h(Store.settings.repo) + '</b>.</li><li>Permissions, Contents : <b>Read and write</b>.</li><li>Colle le jeton ici.</li></ol></details>' +
-      '<h2>Fichier de sauvegarde</h2><div class="duo"><button type="button" class="btn" data-act="exporter">Exporter</button>' +
+      '<h2>Lien personnel</h2><div class="duo"><button type="button" class="btn" data-act="coller">📋 Coller mes livres</button></div><h2>Fichier de sauvegarde</h2><div class="duo"><button type="button" class="btn" data-act="exporter">Exporter</button>' +
       '<label class="btn">Importer<input id="import" type="file" accept=".json,application/json"></label></div><p class="v">Version ' + VERSION + '</p>');
   }
   async function exporter() {
@@ -406,11 +415,18 @@
         if (confirm('Supprimer « ' + ui.draft.titre + ' » ?')) { Store.remove(ui.edit); fermer(); toast('Livre supprimé'); }
         break;
       case 'reglages': reglages(); break;
+      case 'copier': {
+        const lien = location.href;
+        (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(lien) : Promise.reject())
+          .then(function () { el.textContent = '✅ Copié ! Ouvre maintenant l\'icône'; })
+          .catch(function () { prompt('Copie ce lien', lien); });
+        break;
+      }
       case 'coller':
         (navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject()).catch(function () { return prompt('Colle ton lien personnel') || ''; }).then(function (t) {
           if (!t) return;
           const n = Store.depuisLien(t);
-          toast(n > 0 ? '📚 ' + n + ' livres ajoutés' : n === 0 ? 'Ces livres sont déjà là' : 'Ce n\'est pas un lien de livres');
+          toast(n > 0 ? '📚 ' + n + ' livres ajoutés' : n === 0 ? 'Ces livres sont déjà là' : 'Rien à coller : touche d\'abord « Copier mes livres » dans Safari');
         });
         break;
       case 'jeton':
@@ -481,10 +497,6 @@
   function ouvrirLien() {
     const n = Store.depuisLien(location.hash);
     if (n < 0) return;
-    /* Sans manifeste, l'icone de l'ecran d'accueil garde l'adresse complete, donc les
-       livres : sur iPhone, l'app installee n'a pas la memoire de Safari. */
-    const m = document.querySelector('link[rel="manifest"]');
-    if (m) m.remove();
     if (n) toast('📚 ' + n + (n > 1 ? ' livres ajoutés' : ' livre ajouté'));
   }
   window.addEventListener('hashchange', ouvrirLien);
