@@ -8,17 +8,17 @@
   const SKEY = 'lecture.settings.v1';
 
   const STATUTS = [
-    { id: 'cours', nom: 'En cours de lecture' },
-    { id: 'commencer', nom: 'À commencer' },
-    { id: 'acheter', nom: 'À télécharger ou acheter' },
-    { id: 'lu', nom: 'Lu' },
-    { id: 'jete', nom: 'Jeté' }
+    { id: 'cours', nom: 'En cours de lecture', emo: '📖' },
+    { id: 'commencer', nom: 'À commencer', emo: '🔖' },
+    { id: 'acheter', nom: 'À télécharger ou acheter', emo: '🛒' },
+    { id: 'lu', nom: 'Lu', emo: '✅' },
+    { id: 'jete', nom: 'Jeté', emo: '🗑️' }
   ];
 
   const JOUR = 86400000;
   const RAPPELS = [7, 30];      /* jours apres l'ecriture des idees */
   const MAX_EN_COURS = 2;
-  const DUREES = [{ id: 'court', nom: 'Court' }, { id: 'moyen', nom: 'Moyen' }, { id: 'long', nom: 'Long' }];
+  const DUREES = [{ id: 'court', nom: 'Court', emo: '⚡' }, { id: 'moyen', nom: 'Moyen', emo: '📘' }, { id: 'long', nom: 'Long', emo: '📚' }];
   const HUMEURS = ['Réfléchir', 'M\'évader', 'Rire', 'Apprendre', 'Être secoué'];
   const TEXTES = ['titre', 'auteur', 'liste', 'reco', 'recoDetail', 'avis', 'humeur', 'duree', 'idee1', 'idee2', 'idee3', 'action'];
 
@@ -105,6 +105,7 @@
       const b = Object.assign({}, old, champs);
       b.updatedAt = Math.max(now, (old.updatedAt || 0) + 1);
       if (b.statut === 'lu' && old.statut !== 'lu') b.luLe = now;
+      if (old.actionFaite && b.action !== old.action) b.actionFaite = false; /* nouvelle action = a faire */
       const aRetenu = function (x) { return !!(x.idee1 || x.idee2 || x.idee3 || x.action); };
       if (aRetenu(b) && !aRetenu(old)) { b.retenuLe = now; b.rappels = 0; }
       this.doc.books[id] = fix(id, b);

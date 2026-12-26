@@ -12,3 +12,9 @@ App iPhone (PWA) de suivi de lecture. Statique, zéro build, zéro dépendance.
 - « Je lis quoi maintenant » : envie, humeur, longueur, livre déjà possédé (`Store.proposer`).
 - Idées à retenir remontrées 7 puis 30 jours après leur écriture, à l'ouverture de l'app (pas de notification).
 - Ajout express : analyse locale de la phrase + recherche Open Library (pas d'IA dans une page statique).
+
+## Pièges déjà corrigés (v2.1), à ne pas réintroduire
+- Menu de statut ouvert pendant une synchro : le rendu attend sa fermeture, sinon le choix est perdu.
+- Saisie en cours gardée si l'iPhone ferme l'app (`lecture.brouillon.v1`).
+- Clavier fermé avant d'afficher les résultats de l'ajout express ; Entrée lance la recherche.
+- Emojis affichés seulement : ils ne font jamais partie des valeurs enregistrées.

@@ -8,7 +8,7 @@
     ['Famille', /\b(famille|mon père|ma mère|mon frère|ma sœur|ma soeur)(?![\wÀ-ÿ])/i],
     ['Ami', /\b(ami|amie|pote|copain|copine)\b/i]
   ];
-  const LIENS = /[\s,;:.\-(]*(?:\b(?:vue?|entendue?|trouvée?|recommandée?|conseillée?|reco|recommandation|dont parle|sur|par|de|d'|dans|la|le|un|une|mon|ma|chaîne|via)(?![\wÀ-ÿ])[\s,:]*)*$/i;
+  const LIENS = /[\s,;:.\-(]*(?:\b(?:vue?|entendue?|trouvée?|recommandée?|conseillée?|reco|recommandation|dont parle|sur|par|de|dans|la|le|un|une|mon|ma|chaîne|via)(?![\wÀ-ÿ])[\s,:]*|\bd')*$/i;
 
   function analyser(texte) {
     let t = String(texte || '').replace(/[’]/g, '\'').replace(/\s+/g, ' ').trim();

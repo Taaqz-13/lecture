@@ -1,7 +1,16 @@
 (function () {
   'use strict';
-  const VERSION = '2.0';
+  const VERSION = '2.1';
   const RECOS = ['YouTube', 'Instagram', 'TikTok', 'Podcast', 'Ami', 'Famille', 'Librairie', 'Article', 'Autre livre'];
+  const EMO = {
+    'YouTube': '▶️', 'Instagram': '📸', 'TikTok': '🎵', 'Podcast': '🎙️', 'Ami': '👋', 'Famille': '🏠', 'Librairie': '🏪', 'Article': '📰', 'Autre livre': '📕',
+    'Réfléchir': '🤔', 'M\'évader': '🏝️', 'Rire': '😂', 'Apprendre': '🧠', 'Être secoué': '🤯'
+  };
+  const MOTS = {
+    envie: ['', '😐 Un jour peut-être', '🙂 Pourquoi pas', '😊 Ça me tente', '🔥 Grosse envie', '🤩 Le prochain !'],
+    note: ['', '😴 À éviter', '😕 Bof', '🙂 Sympa', '😍 Très bon', '🏆 Coup de cœur']
+  };
+  const BROUILLON = 'lecture.brouillon.v1';
   const $ = function (s) { return document.querySelector(s); };
   const ui = { tab: 'livres', filtre: 'tout', q: '', edit: null, draft: null, choix: {}, rang: 0, depart: '', focus: null };
 
@@ -9,6 +18,8 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' }[c]; });
   }
   function nomStatut(id) { return Store.STATUTS.find(function (s) { return s.id === id; }).nom; }
+  function emoStatut(id) { return Store.STATUTS.find(function (s) { return s.id === id; }).emo; }
+  function emo(v, defaut) { return '<span aria-hidden="true">' + (EMO[v] || defaut || '✨') + '</span> '; }
   function uniques(champ, base) {
     const out = base.slice();
     Store.all().forEach(function (b) {
@@ -26,7 +37,7 @@
 
   /* ---------- Listes ---------- */
   function entete(titre) {
-    return '<header class="top"><h1>' + titre + '</h1><button class="gear" data-act="reglages" aria-label="Réglages">' +
+    return '<header class="top"><h1><span aria-hidden="true">' + (titre === 'Livres' ? '📚' : '⭐') + '</span> ' + titre + '</h1><button class="gear" data-act="reglages" aria-label="Réglages">' +
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>' +
       '<span class="syncdot"' + (Sync.status === 'error' ? '' : ' hidden') + '></span></button></header>';
   }
@@ -37,12 +48,12 @@
       '<button class="b-main" data-act="open" data-id="' + h(b.id) + '">' +
         '<span class="b-t">' + h(b.titre) + '</span>' +
         (b.auteur ? '<span class="b-a">' + h(b.auteur) + '</span>' : '') +
-        (b.liste || reco ? '<span class="b-m">' + [b.liste, reco && 'Reco : ' + reco].filter(Boolean).map(h).join(' · ') + '</span>' : '') +
+        (b.liste || reco ? '<span class="b-m">' + [b.liste && '🗂️ ' + h(b.liste), reco && emo(b.reco, '💬') + h(reco)].filter(Boolean).join(' · ') + '</span>' : '') +
       '</button>' +
-      '<div class="b-foot"><span class="pill"><span>' + h(nomStatut(b.statut)) + '</span>' +
+      '<div class="b-foot"><span class="pill"><span>' + emoStatut(b.statut) + ' ' + h(nomStatut(b.statut)) + '</span>' +
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>' +
         '<select data-statut="' + h(b.id) + '" aria-label="Statut de ' + h(b.titre) + '">' +
-        Store.STATUTS.map(function (s) { return '<option value="' + s.id + '"' + (s.id === b.statut ? ' selected' : '') + '>' + s.nom + '</option>'; }).join('') +
+        Store.STATUTS.map(function (s) { return '<option value="' + s.id + '"' + (s.id === b.statut ? ' selected' : '') + '>' + s.emo + ' ' + s.nom + '</option>'; }).join('') +
         '</select></span>' + (avantLecture(b.statut) ? (b.envie ? etoiles(b.envie) : '') : (b.note ? etoiles(b.note) : '')) + '</div></li>';
   }
 
@@ -53,7 +64,7 @@
         (!q || Store.sansAccent([b.titre, b.auteur, b.liste, b.reco, b.recoDetail, b.avis, b.humeur, b.idee1, b.idee2, b.idee3, b.action].join(' ')).indexOf(q) >= 0);
     }).sort(function (a, b) { return b.createdAt - a.createdAt; });
     if (!Store.all().length) {
-      return '<div class="empty"><p>Aucun livre pour le moment. Ajoute le premier avec le bouton +.</p>' +
+      return '<div class="empty"><p class="gros" aria-hidden="true">📚</p><p>Aucun livre pour le moment. Ajoute le premier avec le bouton +.</p>' +
         (Sync.enabled() ? '' : '<p>Tu as déjà une copie en ligne ? Colle ton jeton dans les réglages pour la récupérer.</p><button class="btn" data-act="reglages">Ouvrir les réglages</button>') + '</div>';
     }
     if (!livres.length) {
@@ -62,31 +73,31 @@
     return Store.STATUTS.map(function (s) {
       const l = livres.filter(function (b) { return b.statut === s.id; });
       if (!l.length) return '';
-      return '<section>' + (ui.filtre === 'tout' ? '<h2>' + s.nom + ' <span>' + l.length + '</span></h2>' : '') + '<ul>' + l.map(ligne).join('') + '</ul></section>';
+      return '<section>' + (ui.filtre === 'tout' ? '<h2>' + s.emo + ' ' + s.nom + ' <span>' + l.length + '</span></h2>' : '') + '<ul>' + l.map(ligne).join('') + '</ul></section>';
     }).join('');
   }
 
   function retenuHtml(b) {
     const idees = [b.idee1, b.idee2, b.idee3].filter(Boolean);
     return (idees.length ? '<ul class="idees">' + idees.map(function (i) { return '<li>' + h(i) + '</li>'; }).join('') + '</ul>' : '') +
-      (b.action ? '<p class="action' + (b.actionFaite ? ' faite' : '') + '"><b>' + (b.actionFaite ? 'Fait :' : 'À faire :') + '</b> ' + h(b.action) + '</p>' : '');
+      (b.action ? '<p class="action' + (b.actionFaite ? ' faite' : '') + '"><b>' + (b.actionFaite ? '✅ Fait :' : '🎯 À faire :') + '</b> ' + h(b.action) + '</p>' : '');
   }
   function rappelHtml() {
     const b = Store.aRevoir()[0];
     if (!b) return '';
-    return '<section class="rappel" aria-label="À te rappeler"><p class="r-t">Ce que tu voulais retenir de <b>' + h(b.titre) + '</b></p>' + retenuHtml(b) +
-      '<div class="duo">' + (b.action && !b.actionFaite ? '<button class="btn" data-act="action-faite" data-id="' + h(b.id) + '">Action faite</button>' : '') +
-      '<button class="btn" data-act="revu" data-id="' + h(b.id) + '">C\'est relu</button></div></section>';
+    return '<section class="rappel" aria-label="À te rappeler"><p class="r-t">💡 Ce que tu voulais retenir de <b>' + h(b.titre) + '</b></p>' + retenuHtml(b) +
+      '<div class="duo">' + (b.action && !b.actionFaite ? '<button class="btn" data-act="action-faite" data-id="' + h(b.id) + '">🎯 Action faite</button>' : '') +
+      '<button class="btn" data-act="revu" data-id="' + h(b.id) + '">👍 C\'est relu</button></div></section>';
   }
 
   function vueLivres() {
     const tous = Store.all();
-    const f = [{ id: 'tout', nom: 'Tout' }].concat(Store.STATUTS).map(function (s) {
+    const f = [{ id: 'tout', nom: 'Tout', emo: '✨' }].concat(Store.STATUTS).map(function (s) {
       const n = s.id === 'tout' ? tous.length : tous.filter(function (b) { return b.statut === s.id; }).length;
-      return '<button data-act="filtre" data-v="' + s.id + '" aria-pressed="' + (ui.filtre === s.id) + '">' + s.nom + ' <span>' + n + '</span></button>';
+      return '<button data-act="filtre" data-v="' + s.id + '" aria-pressed="' + (ui.filtre === s.id) + '">' + s.emo + ' ' + s.nom + ' <span>' + n + '</span></button>';
     }).join('');
     return entete('Livres') + rappelHtml() +
-      (tous.some(function (b) { return avantLecture(b.statut); }) ? '<button class="quoi" data-act="quoi">Je lis quoi maintenant ?</button>' : '') +
+      (tous.some(function (b) { return avantLecture(b.statut); }) ? '<button class="quoi" data-act="quoi">🎲 Je lis quoi maintenant ?</button>' : '') +
       '<input id="q" type="search" placeholder="Titre, auteur, reco..." aria-label="Chercher un livre" autocomplete="off" value="' + h(ui.q) + '">' +
       '<div class="filtres">' + f + '</div><div id="liste">' + listeHtml() + '</div>';
   }
@@ -94,18 +105,21 @@
   function vueAvis() {
     const l = Store.all().filter(function (b) { return b.avis || b.statut === 'lu'; })
       .sort(function (a, b) { return b.note - a.note || (b.luLe || 0) - (a.luLe || 0); });
-    return entete('Mes avis') + (l.length ? '<ul>' + l.map(function (b) {
+    const an = new Date().getFullYear();
+    const lus = l.filter(function (b) { return b.statut === 'lu' && b.luLe && new Date(b.luLe).getFullYear() === an; }).length;
+    return entete('Mes avis') + (lus ? '<p class="bilan">🏆 <b>' + lus + '</b> ' + (lus > 1 ? 'livres lus' : 'livre lu') + ' en ' + an + '</p>' : '') + (l.length ? '<ul>' + l.map(function (b) {
       return '<li class="book s-' + b.statut + '"><button class="b-main" data-act="open" data-focus="avis" data-id="' + h(b.id) + '">' +
         '<span class="b-t">' + h(b.titre) + '</span>' + (b.auteur ? '<span class="b-a">' + h(b.auteur) + '</span>' : '') +
         (b.note ? etoiles(b.note) : '') +
-        (b.avis ? '<span class="b-avis">' + h(b.avis) + '</span>' : '<span class="b-add">Écrire mon avis</span>') +
+        (b.avis ? '<span class="b-avis">' + h(b.avis) + '</span>' : '<span class="b-add">✍️ Écrire mon avis</span>') +
         (b.idee1 || b.idee2 || b.idee3 || b.action ? '<div class="b-ret">' + retenuHtml(b) + '</div>' : '') +
         (b.luLe && b.statut === 'lu' ? '<span class="b-m">Lu le ' + new Date(b.luLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + '</span>' : '') +
         '</button></li>';
-    }).join('') + '</ul>' : '<p class="empty">Passe un livre en « Lu » : il arrive ici pour que tu notes ce que tu en as pensé.</p>');
+    }).join('') + '</ul>' : '<p class="empty">⭐ Passe un livre en « Lu » : il arrive ici pour que tu notes ce que tu en as pensé.</p>');
   }
 
   function render() {
+    ui.attente = false;
     const chips = $('.filtres'), x = chips ? chips.scrollLeft : 0;
     const enSaisie = document.activeElement && document.activeElement.id === 'q';
     /* Une copie en ligne qui arrive pendant une recherche ne ferme pas le clavier. */
@@ -117,10 +131,15 @@
     });
   }
 
+  /* Une copie en ligne qui arrive pendant que le menu de statut est ouvert le
+     detruirait, et le choix serait perdu : on attend sa fermeture. */
+  function menuOuvert() { const a = document.activeElement; return a && a.matches('select[data-statut]') ? a : null; }
+  function renderAuto() { if (menuOuvert()) ui.attente = true; else render(); }
+
   /* ---------- Fiche livre ---------- */
   function puces(champ, valeurs, nouveau) {
     return '<div class="puces" data-champ="' + champ + '">' + valeurs.map(function (v) {
-      return '<button type="button" data-act="puce" data-champ="' + champ + '" data-v="' + h(v) + '" aria-pressed="' + (ui.draft[champ] === v) + '">' + h(v) + '</button>';
+      return '<button type="button" data-act="puce" data-champ="' + champ + '" data-v="' + h(v) + '" aria-pressed="' + (ui.draft[champ] === v) + '">' + emo(v, champ === 'liste' ? '🗂️' : '💬') + h(v) + '</button>';
     }).join('') + '<button type="button" class="plus" data-act="puce-new" data-champ="' + champ + '">+ ' + nouveau + '</button></div>';
   }
   function pucesReco() { return puces('reco', uniques('reco', RECOS.concat(ui.draft.reco && RECOS.indexOf(ui.draft.reco) < 0 ? [ui.draft.reco] : [])), 'Autre'); }
@@ -130,15 +149,15 @@
     let s = '';
     const n = ui.draft[champNote()];
     for (let i = 1; i <= 5; i++) s += '<button type="button" data-act="note" data-v="' + i + '" class="' + (i <= n ? 'on' : '') + '" aria-label="' + i + ' sur 5" aria-pressed="' + (i === n) + '">' + STAR + '</button>';
-    return s + '<span>' + (n ? n + '/5' : 'Pas de note') + '</span>';
+    return s + '<span>' + (n ? MOTS[champNote()][n] : 'Touche une étoile') + '</span>';
   }
 
   function pucesSimples(champ, valeurs) {
     return '<div class="puces">' + valeurs.map(function (v) {
-      return '<button type="button" data-act="puce" data-champ="' + champ + '" data-v="' + h(v.id) + '" aria-pressed="' + (ui.draft[champ] === v.id) + '">' + h(v.nom) + '</button>';
+      return '<button type="button" data-act="puce" data-champ="' + champ + '" data-v="' + h(v.id) + '" aria-pressed="' + (ui.draft[champ] === v.id) + '">' + (v.emo ? v.emo + ' ' : '') + h(v.nom) + '</button>';
     }).join('') + '</div>';
   }
-  const HUM = Store.HUMEURS.map(function (x) { return { id: x, nom: x }; });
+  const HUM = Store.HUMEURS.map(function (x) { return { id: x, nom: x, emo: EMO[x] }; });
   /* La fiche suit le statut : envie avant lecture, note ensuite, idees une fois lu. */
   function majStatut() {
     $('#l-note').textContent = avantLecture(ui.draft.statut) ? 'Envie de le lire' : 'Note';
@@ -161,6 +180,7 @@
     document.body.classList.remove('noscroll');
     ['#view', '#tabbar'].forEach(function (s) { $(s).inert = false; });
     ui.edit = ui.draft = null;
+    garderBrouillon();
     render();
     if (ui.focus && ui.focus.isConnected) ui.focus.focus({ preventScroll: true });
     ui.focus = null;
@@ -184,7 +204,7 @@
       '<label>Titre<input data-c="titre" value="' + h(d.titre) + '" autocomplete="off" autocapitalize="sentences" enterkeyhint="next"></label>' +
       '<label>Auteur<input data-c="auteur" value="' + h(d.auteur) + '" autocomplete="off" autocapitalize="words" enterkeyhint="done"></label>' +
       '<fieldset><legend>Statut</legend><div class="puces">' + Store.STATUTS.map(function (s) {
-        return '<button type="button" class="st s-' + s.id + '" data-act="puce" data-champ="statut" data-v="' + s.id + '" aria-pressed="' + (d.statut === s.id) + '">' + s.nom + '</button>';
+        return '<button type="button" class="st s-' + s.id + '" data-act="puce" data-champ="statut" data-v="' + s.id + '" aria-pressed="' + (d.statut === s.id) + '">' + s.emo + ' ' + s.nom + '</button>';
       }).join('') + '</div></fieldset>' +
       '<fieldset><legend id="l-note"></legend><div class="note" id="note"></div></fieldset>' +
       '<fieldset><legend>D\'où vient la reco</legend><div id="p-reco">' + pucesReco() + '</div>' +
@@ -193,9 +213,9 @@
       '<fieldset><legend>Longueur</legend>' + pucesSimples('duree', Store.DUREES) + '</fieldset>' +
       '<fieldset><legend>Liste</legend><div id="p-liste">' + pucesListe() + '</div></fieldset>' +
       '<label id="bloc-avis">Mon avis<textarea data-c="avis" rows="5" placeholder="Ce que j\'en ai pensé, ce que je retiens">' + h(d.avis) + '</textarea></label>' +
-      '<fieldset id="bloc-retenir"><legend>À retenir</legend><p class="aide">L\'app te les remontre après 7 jours, puis après 30 jours.</p>' +
+      '<fieldset id="bloc-retenir"><legend>💡 À retenir</legend><p class="aide">L\'app te les remontre après 7 jours, puis après 30 jours.</p>' +
       ['idee1', 'idee2', 'idee3'].map(function (k, i) { return '<input data-c="' + k + '" value="' + h(d[k]) + '" placeholder="Idée ' + (i + 1) + '" aria-label="Idée ' + (i + 1) + '" autocomplete="off">'; }).join('') +
-      '<input data-c="action" value="' + h(d.action) + '" placeholder="Une action à faire concrètement" aria-label="Action à faire" autocomplete="off"></fieldset>' +
+      '<input data-c="action" value="' + h(d.action) + '" placeholder="🎯 Une action à faire concrètement" aria-label="Action à faire" autocomplete="off"></fieldset>' +
       (b ? '<button type="button" class="suppr" data-act="supprimer">Supprimer ce livre</button>' : ''));
     majStatut();
     if (!b && !d.titre) $('[data-c="titre"]').focus();
@@ -209,7 +229,7 @@
     ui.suite = { id: id, fn: suite };
     $('#choix').innerHTML = '<div class="ch" role="dialog" aria-modal="true" aria-labelledby="ch-t"><h2 id="ch-t">Déjà ' + l.length + ' livres en cours</h2><p>Finis-en un ou jette-le pour commencer celui-ci.</p>' +
       l.map(function (b) {
-        return '<div class="ch-l"><b>' + h(b.titre) + '</b><div class="duo"><button class="btn" data-act="sortir" data-v="lu" data-id="' + h(b.id) + '">Je l\'ai fini</button><button class="btn" data-act="sortir" data-v="jete" data-id="' + h(b.id) + '">Je le jette</button></div></div>';
+        return '<div class="ch-l"><b>' + h(b.titre) + '</b><div class="duo"><button class="btn" data-act="sortir" data-v="lu" data-id="' + h(b.id) + '">✅ Je l\'ai fini</button><button class="btn" data-act="sortir" data-v="jete" data-id="' + h(b.id) + '">🗑️ Je le jette</button></div></div>';
       }).join('') + '<button class="lien" data-act="choix-non">Annuler</button></div>';
     $('#choix').hidden = false;
     ['#view', '#tabbar', '#sheet'].forEach(function (x) { $(x).inert = true; });
@@ -225,29 +245,30 @@
   function quoi() {
     const c = ui.choix;
     const groupe = function (cle, l) {
-      return '<div class="puces">' + l.map(function (v) { return '<button data-act="critere" data-champ="' + cle + '" data-v="' + h(v.id) + '" aria-pressed="' + (c[cle] === v.id) + '">' + h(v.nom) + '</button>'; }).join('') + '</div>';
+      return '<div class="puces">' + l.map(function (v) { return '<button data-act="critere" data-champ="' + cle + '" data-v="' + h(v.id) + '" aria-pressed="' + (c[cle] === v.id) + '">' + (v.emo ? v.emo + ' ' : '') + h(v.nom) + '</button>'; }).join('') + '</div>';
     };
     const l = Store.proposer(c.temps, c.humeur);
     const p = l[ui.rang % (l.length || 1)];
     ouvrirFeuille('<header class="sh-top"><button data-act="quitter">Fermer</button><b id="sheet-title">Je lis quoi ?</b><span></span></header>' +
-      '<fieldset><legend>Le temps que tu as</legend>' + groupe('temps', [{ id: 'court', nom: 'Peu' }, { id: 'moyen', nom: 'Normal' }, { id: 'long', nom: 'Beaucoup' }]) + '</fieldset>' +
+      '<fieldset><legend>Le temps que tu as</legend>' + groupe('temps', [{ id: 'court', nom: 'Peu', emo: '⚡' }, { id: 'moyen', nom: 'Normal', emo: '☕' }, { id: 'long', nom: 'Beaucoup', emo: '🛋️' }]) + '</fieldset>' +
       '<fieldset><legend>Ton humeur</legend>' + groupe('humeur', HUM) + '</fieldset>' +
       (p ? '<div class="propo s-' + p.b.statut + '"><p class="p-t">' + h(p.b.titre) + '</p><p class="b-a">' + h(p.b.auteur) + '</p>' +
         '<p class="p-r">' + h([p.b.humeur, (Store.DUREES.find(function (x) { return x.id === p.b.duree; }) || {}).nom, nomStatut(p.b.statut)].filter(Boolean).join(' · ')) + '</p>' +
-        (p.raisons.length ? '<p class="p-r">Pourquoi : ' + h(p.raisons.join(', ')) + '.</p>' : '') + '</div>' +
-        '<button class="btn plein" data-act="commencer" data-id="' + h(p.b.id) + '">' + (p.b.statut === 'acheter' ? 'Je l\'ai, je commence' : 'Je commence') + '</button>' +
-        (l.length > 1 ? '<button class="lien" data-act="autre">Un autre</button>' : '') : '<p class="empty">Aucun livre à lire dans ta liste.</p>'));
+        (p.raisons.length ? '<p class="p-r">✨ Pourquoi : ' + h(p.raisons.join(', ')) + '.</p>' : '') + '</div>' +
+        '<button class="btn plein" data-act="commencer" data-id="' + h(p.b.id) + '">' + (p.b.statut === 'acheter' ? '📖 Je l\'ai, je commence' : '📖 Je commence') + '</button>' +
+        (l.length > 1 ? '<button class="lien" data-act="autre">🎲 Un autre</button>' : '') : '<p class="empty">Aucun livre à lire dans ta liste.</p>'));
   }
 
   /* ---------- Ajout express ---------- */
   function express() {
     ouvrirFeuille('<header class="sh-top"><button data-act="quitter">Annuler</button><b id="sheet-title">Ajouter un livre</b><span></span></header>' +
       '<label>Colle ou dicte<textarea id="ex" rows="3" placeholder="Sapiens de Harari, vu sur YouTube chez untel"></textarea></label>' +
-      '<button class="btn plein" data-act="ex-cherche">Chercher</button><div id="ex-r" aria-live="polite"></div>' +
-      '<button class="lien" data-act="a-la-main">Remplir à la main</button>');
+      '<button class="btn plein" data-act="ex-cherche">🔎 Chercher</button><div id="ex-r" aria-live="polite"></div>' +
+      '<button class="lien" data-act="a-la-main">✏️ Remplir à la main</button>');
     $('#ex').focus();
   }
   async function chercherExpress() {
+    $('#ex').blur(); /* clavier iPhone : il cachait les resultats */
     const a = Express.analyser($('#ex').value);
     if (!a.q) { toast('Écris au moins le titre'); return; }
     const jeton = ui.ex = { a: a, l: [] }, zone = $('#ex-r');
@@ -265,10 +286,10 @@
     const d = ui.draft;
     ['titre', 'auteur', 'recoDetail', 'avis', 'idee1', 'idee2', 'idee3', 'action'].forEach(function (k) { d[k] = d[k].trim(); });
     if (!d.titre) { toast('Il manque le titre'); $('[data-c="titre"]').focus(); return; }
+    if (!ui.edit) { ui.filtre = 'tout'; ui.q = ''; }
     if (!ui.edit && !ok) {
       const jumeau = Store.all().find(function (b) { return Store.sansAccent(b.titre) === Store.sansAccent(d.titre); });
       if (jumeau && !confirm('« ' + jumeau.titre + ' » est déjà dans ta liste (' + nomStatut(jumeau.statut) + '). L\'ajouter quand même ?')) return;
-      ui.filtre = 'tout'; ui.q = '';
     }
     const depart = JSON.parse(ui.depart), champs = {};
     if (!ok && d.statut === 'cours' && depart.statut !== 'cours') { placeEnCours(ui.edit, function () { enregistrer(true); }); return; }
@@ -276,7 +297,7 @@
     const nouveau = !ui.edit;
     if (Object.keys(champs).length) Store.save(ui.edit || Store.uid(), champs);
     fermer();
-    toast(nouveau ? 'Livre ajouté' : 'Enregistré');
+    toast(nouveau ? '📚 Livre ajouté' : 'Enregistré');
   }
 
   /* ---------- Reglages ---------- */
@@ -308,6 +329,16 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
   }
 
+  /* Petite pluie d'emojis : livre fini, 5 etoiles, action faite. */
+  function fete(l) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const z = document.createElement('div');
+    z.className = 'fete'; z.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 22; i++) z.innerHTML += '<i style="left:' + Math.random() * 96 + '%;animation-delay:' + Math.random() * 0.5 + 's;font-size:' + (18 + Math.random() * 18) + 'px">' + l[i % l.length] + '</i>';
+    document.body.appendChild(z);
+    setTimeout(function () { z.remove(); }, 2600);
+  }
+
   let tt;
   function toast(m) {
     const t = $('#toast'); t.textContent = m; t.className = 'on';
@@ -316,7 +347,9 @@
 
   /* ---------- Evenements ---------- */
   document.addEventListener('click', function (e) {
+    if (e.target.id === 'choix') { fermerChoix(); render(); return; } /* toucher a cote ferme */
     const el = e.target.closest('[data-act]');
+    if (el && menuOuvert()) menuOuvert().blur();
     if (!el) return;
     const v = el.dataset.v, champ = el.dataset.champ;
     switch (el.dataset.act) {
@@ -333,17 +366,18 @@
       case 'quoi': ui.rang = 0; quoi(); break;
       case 'critere': ui.choix[champ] = ui.choix[champ] === v ? '' : v; ui.rang = 0; quoi(); break;
       case 'autre': ui.rang++; quoi(); break;
-      case 'commencer': { const id = el.dataset.id; placeEnCours(id, function () { Store.save(id, { statut: 'cours' }); fermer(); toast('Bonne lecture'); }); break; }
+      case 'commencer': { const id = el.dataset.id; placeEnCours(id, function () { Store.save(id, { statut: 'cours' }); fermer(); toast('📖 Bonne lecture !'); }); break; }
       case 'sortir': {
+        if (v === 'lu') fete(['⭐', '🎉', '📚']);
         const s = ui.suite; Store.save(el.dataset.id, { statut: v }); fermerChoix(); placeEnCours(s.id, s.fn); break;
       }
       case 'choix-non': fermerChoix(); render(); break;
       case 'revu': Store.revu(el.dataset.id); toast('Noté'); break;
-      case 'action-faite': Store.save(el.dataset.id, { actionFaite: true }); toast('Bien joué'); break;
+      case 'action-faite': Store.save(el.dataset.id, { actionFaite: true }); fete(['🎯', '💪', '⭐']); toast('💪 Bien joué !'); break;
       case 'open': fiche(el.dataset.id, el.dataset.focus === 'avis'); break;
       case 'quitter': quitter(); break;
       case 'enregistrer': enregistrer(false); break;
-      case 'note': { const k = champNote(); ui.draft[k] = ui.draft[k] === +v ? 0 : +v; } $('#note').innerHTML = noteHtml(); break;
+      case 'note': { const k = champNote(); ui.draft[k] = ui.draft[k] === +v ? 0 : +v; if (k === 'note' && ui.draft.note === 5) fete(['⭐', '🌟', '🏆']); } $('#note').innerHTML = noteHtml(); break;
       case 'puce':
         ui.draft[champ] = champ !== 'statut' && ui.draft[champ] === v ? '' : v;
         el.parentNode.querySelectorAll('[data-act="puce"]').forEach(function (p) { p.setAttribute('aria-pressed', p.dataset.v === ui.draft[champ]); });
@@ -358,7 +392,7 @@
         break;
       }
       case 'supprimer':
-        if (confirm('Supprimer « ' + Store.get(ui.edit).titre + ' » ?')) { Store.remove(ui.edit); fermer(); toast('Livre supprimé'); }
+        if (confirm('Supprimer « ' + ui.draft.titre + ' » ?')) { Store.remove(ui.edit); fermer(); toast('Livre supprimé'); }
         break;
       case 'reglages': reglages(); break;
       case 'jeton':
@@ -374,29 +408,52 @@
     else if (e.target.dataset.c && ui.draft) ui.draft[e.target.dataset.c] = e.target.value;
   });
 
+  document.addEventListener('focusout', function (e) {
+    if (e.target.matches('select[data-statut]') && ui.attente) setTimeout(function () { if (ui.attente) renderAuto(); }, 0);
+  });
+
   document.addEventListener('change', function (e) {
+    if (e.target.dataset.statut) e.target.blur();
     const id = e.target.dataset.statut;
     if (id) {
       const s = e.target.value;
       if (s === 'cours') { placeEnCours(id, function () { Store.save(id, { statut: 'cours' }); toast(nomStatut(s)); }); return; }
       Store.save(id, { statut: s });
-      if (s === 'lu') fiche(id, true); else toast(nomStatut(s));
+      if (s === 'lu') { fiche(id, true); fete(['⭐', '🎉', '📚']); } else toast(nomStatut(s));
     } else if (e.target.id === 'import' && e.target.files[0]) {
       e.target.files[0].text().then(function (t) {
         const d = JSON.parse(t);
-        if (!d || typeof d.books !== 'object') throw new Error('format');
+        if (!d || !d.books || typeof d.books !== 'object' || Array.isArray(d.books)) throw new Error('format');
         Store.applyDoc(d); Sync.schedule(); toast('Import terminé');
       }).catch(function () { toast('Ce fichier n\'est pas une sauvegarde Lecture'); });
       e.target.value = '';
     }
   });
 
+  /* iPhone ferme les apps en arriere-plan : un avis a moitie ecrit est garde. */
+  function garderBrouillon() {
+    try {
+      if (ui.draft && JSON.stringify(ui.draft) !== ui.depart) localStorage.setItem(BROUILLON, JSON.stringify({ id: ui.edit, d: ui.draft }));
+      else localStorage.removeItem(BROUILLON);
+    } catch (e) { /* memoire pleine */ }
+  }
+  function reprendreBrouillon() {
+    let b = null;
+    try { b = JSON.parse(localStorage.getItem(BROUILLON) || 'null'); } catch (e) { /* illisible */ }
+    if (!b || !b.d || typeof b.d.titre !== 'string' || (b.id && !Store.get(b.id))) return;
+    fiche(b.id, false, b.d);
+    toast('✍️ Ta saisie a été gardée');
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') garderBrouillon(); });
+  window.addEventListener('pagehide', garderBrouillon);
+
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { if (!$('#choix').hidden) { fermerChoix(); render(); } else if (!$('#sheet').hidden) quitter(); }
-    if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur();
+    if (e.key === 'Enter' && e.target.id === 'ex') { e.preventDefault(); chercherExpress(); }
+    else if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur();
   });
 
-  Store.on('change', render);
+  Store.on('change', renderAuto);
   Store.on('sync-status', function () {
     if ($('#etat')) $('#etat').textContent = etatCopie();
     if ($('.syncdot')) $('.syncdot').hidden = Sync.status !== 'error';
@@ -405,6 +462,7 @@
 
   Store.load();
   render();
+  reprendreBrouillon();
   Sync.init();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});

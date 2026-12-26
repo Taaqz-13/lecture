@@ -24,6 +24,7 @@ S.revu('a', t + 8 * J);
 assert.equal(S.aRevoir(t + 29 * J).length, 0); assert.equal(S.aRevoir(t + 30 * J).length, 1);
 S.revu('a', t + 31 * J); assert.equal(S.aRevoir(t + 99 * J).length, 0);
 S.save('a', { idee2: 'y' }); assert.equal(S.get('a').rappels, 2);
+S.save('a', { action: 'un', actionFaite: true }); S.save('a', { action: 'deux' }); assert.equal(S.get('a').actionFaite, false);
 /* fusion : l'ancien n'ecrase pas, un supprime ne revient pas */
 S.applyDoc({ books: { a: { titre: 'vieux', updatedAt: 2 } } }); assert.equal(S.get('a').titre, 'A');
 S.remove('b'); S.applyDoc({ books: { b: { titre: 'B', updatedAt: 1 } } }); assert.equal(S.get('b'), null);
@@ -34,6 +35,7 @@ const e = (s, q, r, d) => assert.deepEqual(X.analyser(s), { q, reco: r, recoDeta
 e('Sapiens de Harari, vu sur YouTube chez untel', 'Sapiens de Harari', 'YouTube', 'chez untel');
 e('le livre Atomic Habits recommandé par un pote', 'Atomic Habits', 'Ami', '');
 e('Dune (podcast Génération X)', 'Dune', 'Podcast', 'Génération X');
+e('Dune de Frank Herbert, reco d\'un pote', 'Dune de Frank Herbert', 'Ami', '');
 e('L\'ami retrouvé', 'L\'ami retrouvé', '', '');
 e('Mon bel ami', 'Mon bel ami', '', '');
 assert.equal(X.duree(150), 'court'); assert.equal(X.duree(0), '');
